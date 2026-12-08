@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🔮 AI 타로 운세 상담소</title>
+  <style>
+    :root {
+      --bg-deep: #061024;
+      --bg-panel: #0b1936;
+      --bg-card-board: radial-gradient(circle at center, #112a5c 0%, #050d1f 100%);
+      --border-blue: #1e3a6e;
+      --accent-blue: #2563eb;
+      --accent-blue-hover: #3b82f6;
+      --gold: #fbbf24;
+      --gold-bright: #fde047;
+      --pink-rev: #f472b6;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 14px 24px;
+      background: #08142e;
+      border-bottom: 1px solid var(--border-blue);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: -0.3px;
+    }
+
+    header span {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .main-container {
+      flex: 1;
+      display: flex;
+      gap: 16px;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    /* 왼쪽: 대화창 */
+    .chat-panel {
+      flex: 4;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-blue);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .chat-messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .msg {
+      max-width: 92%;
+      padding: 12px 15px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: keep-all;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent-blue);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: #10244a;
+      border: 1px solid #1e3a6e;
+      color: var(--text-main);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg.bot strong { color: var(--gold-bright); }
+
+    .chat-input-area {
+      display: flex;
+      gap: 8px;
+      padding: 12px;
+      background: #08142e;
+      border-top: 1px solid var(--border-blue);
+    }
+
+    .chat-input-area input {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-blue);
+      background: #0d1f42;
+      color: var(--text-main);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .chat-input-area input:focus {
+      border-color: var(--gold);
+    }
+
+    .chat-input-area button {
+      padding: 0 20px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent-blue);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .chat-input-area button:hover {
+      background: var(--accent-blue-hover);
+    }
+
+    .chat-input-area button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 오른쪽: 스프레드 보드 */
+    .board-panel {
+      flex: 6;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .board-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-blue);
+      border-radius: 12px;
+      padding: 10px 16px;
+    }
+
+    .board-controls label {
+      font-size: 13px;
+      color: var(--gold);
+      font-weight: 600;
+      margin-right: 10px;
+    }
+
+    .board-controls select {
+      background: #0d1f42;
+      color: var(--text-main);
+      border: 1px solid var(--border-blue);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .tarot-board {
+      flex: 1;
+      background: var(--bg-card-board);
+      border: 1px solid var(--border-blue);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: auto;
+      position: relative;
+    }
+
+    /* 카드 스타일 & 애니메이션 */
+    @keyframes shuffleDeck {
+      0% { transform: translateX(0) rotate(0deg); }
+      25% { transform: translateX(-18px) rotate(-6deg); }
+      50% { transform: translateX(18px) rotate(6deg); }
+      75% { transform: translateX(-10px) rotate(-3deg); }
+      100% { transform: translateX(0) rotate(0deg); }
+    }
+
+    @keyframes dealCard {
+      0% { opacity: 0; transform: translateY(-20px) scale(0.9); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .card-caption {
+      font-size: 11px;
+      color: #e2e8f0;
+      text-align: center;
+      margin-top: 6px;
+      line-height: 1.35;
+      word-break: keep-all;
+    }
+
+    .clickable-card {
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .clickable-card:hover {
+      transform: scale(1.08);
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.85) !important;
+      z-index: 10;
+    }
+
+    .hint-banner {
+      color: #e2e8f0;
+      font-size: 12px;
+      margin-top: 16px;
+      background: rgba(11, 25, 54, 0.9);
+      padding: 7px 16px;
+      border-radius: 20px;
+      border: 1px solid var(--border-blue);
+    }
+
+    .hint-banner b { color: var(--gold-bright); }
+
+    @media (max-width: 900px) {
+      body { height: auto; overflow: auto; }
+      .main-container { flex-direction: column-reverse; }
+      .chat-panel { height: 500px; }
+      .tarot-board { min-height: 520px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🔮 AI 타로 운세 상담소</h1>
+    <span>78장 웨이트 타로 · 정/역방향 · 도상 심층 리딩</span>
+  </header>
+
+  <div class="main-container">
+    <!-- 왼쪽 대화창 -->
+    <section class="chat-panel">
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg bot">안녕하세요. <strong>AI 타로 운세 상담소</strong>입니다.<br>오른쪽에서 원하시는 스프레드를 선택한 뒤, 마음속 고민을 편하게 입력해 주세요.</div>
+      </div>
+      <div class="chat-input-area">
+        <input type="text" id="msgInput" placeholder="고민을 입력하세요 (새 카드는 '다시 뽑아줘')" />
+        <button id="submitBtn">뽑기</button>
+      </div>
+    </section>
+
+    <!-- 오른쪽 스프레드 보드 -->
+    <section class="board-panel">
+      <div class="board-controls">
+        <div>
+          <label for="spreadSelect">스프레드 선택</label>
+          <select id="spreadSelect">
+            <option value="1카드 (원 카드)">1카드 (원 카드)</option>
+            <option value="3카드 (쓰리 카드)">3카드 (쓰리 카드)</option>
+            <option value="10카드 (켈트 십자가)" selected>10카드 (켈트 십자가)</option>
+          </select>
+        </div>
+        <span style="font-size:12px; color:#94a3b8;">카드가 펼쳐지면 이미지를 직접 클릭해 보세요</span>
+      </div>
+      <div class="tarot-board" id="tarotBoard"></div>
+    </section>
+  </div>
+
+  <script>
+    const SPREAD_CONFIG = {
+      "1카드 (원 카드)": ["1. 핵심 메시지"],
+      "3카드 (쓰리 카드)": ["1. 과거 / 원인", "2. 현재 / 과정", "3. 미래 / 결과"],
+      "10카드 (켈트 십자가)": [
+        "① Now (현재 상황)",
+        "② Challenge (방해/영향 - 가로 90°)",
+        "③ Past (먼 과거)",
+        "④ Recent past (가까운 과거)",
+        "⑤ Future (가까운 미래)",
+        "⑥ Outcome (무대응 결과)",
+        "⑦ You (질문자 내면)",
+        "⑧ External (외부 요인)",
+        "⑨ Hopes/Desires (희망/두려움)",
+        "⑩ Final outcome (최종 결과)"
+      ]
+    };
+
+    let TAROT_CARDS = [];
+    let sessionState = { cards: [], lastQ: "", spread: "" };
+    let isBusy = false;
+
+    const chatEl = document.getElementById("chatMessages");
+    const msgInput = document.getElementById("msgInput");
+    const submitBtn = document.getElementById("submitBtn");
+    const spreadSelect = document.getElementById("spreadSelect");
+    const boardEl = document.getElementById("tarotBoard");
+
+    // 78장 데이터 로드
+    fetch("./tarot_78.json")
+      .then(res => res.json())
+      .then(data => {
+        TAROT_CARDS = data;
+        renderBoard(spreadSelect.value, "empty");
+      })
+      .catch(() => {
+        appendMsg("bot", "⚠️ `tarot_78.json` 파일을 불러오지 못했습니다. 폴더 위치를 확인해 주세요.");
+      });
+
+    // 파일명 매핑 (0. The Fool.jpg, Wand1.jpg, CupN.jpg 등)
+    function getCardImagePath(cardName) {
+      const mMajor = cardName.match(/^(\d+)\.\s*[^(]+\(([^)]+)\)/);
+      if (mMajor) {
+        return `./cards/${mMajor[1]}. ${mMajor[2].trim()}.jpg`;
+      }
+      const mMinor = cardName.match(/\((Ace|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Page|Knight|Queen|King)\s+of\s+(Wands|Cups|Swords|Pentacles)\)/);
+      if (mMinor) {
+        const rankMap = {
+          Ace: "1", Two: "2", Three: "3", Four: "4", Five: "5",
+          Six: "6", Seven: "7", Eight: "8", Nine: "9", Ten: "10",
+          Page: "P", Knight: "N", Queen: "Q", King: "K"
+        };
+        const suitSingular = mMinor[2].slice(0, -1);
+        return `./cards/${suitSingular}${rankMap[mMinor[1]]}.jpg`;
+      }
+      return "./cards/Back.jpg";
+    }
+
+    function formatMarkdown(text) {
+      return text
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*(.*?)\*/g, "<em>$1</em>");
+    }
+
+    function appendMsg(role, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.innerHTML = formatMarkdown(text);
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      return div;
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // 질문 유사도 검사 (일관성 유지)
+    function normalizeQ(text) {
+      let cleaned = text.replace(/[^\w가-힣]/g, "");
+      ["봐줘", "알려줘", "어떨까", "궁금해", "오늘의", "이번", "타로", "운세", "점", "좀", "해줘"].forEach(w => {
+        cleaned = cleaned.replaceAll(w, "");
+      });
+      return cleaned.trim();
+    }
+
+    function isSimilarQuestion(newQ, prevQ) {
+      if (!prevQ) return false;
+      const n1 = normalizeQ(newQ), n2 = normalizeQ(prevQ);
+      if (!n1 || !n2) return false;
+      if (n1.includes(n2) || n2.includes(n1)) return true;
+      let matches = 0;
+      for (const ch of new Set(n1)) if (n2.includes(ch)) matches++;
+      return (matches / Math.max(n1.length, n2.length)) >= 0.55;
+    }
+
+    // API 호출
+    async function callTarotAPI(prompt) {
+      const res = await fetch("/api/tarot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "API 호출 실패");
+      return data.text;
+    }
+
+    // 스프레드 보드 렌더링
+    function renderBoard(spreadName, mode = "empty", drawnCards = null, revealedCount = 0) {
+      const positions = SPREAD_CONFIG[spreadName];
+      const isCeltic = spreadName.includes("10카드");
+      const cw = isCeltic ? 70 : 96;
+      const ch = isCeltic ? 120 : 164;
+
+      if (mode === "shuffling") {
+        boardEl.innerHTML = `
+          <img src="./cards/Back.jpg" style="width:110px; height:188px; border-radius:10px; box-shadow:0 8px 20px rgba(0,0,0,0.7); animation: shuffleDeck 0.45s infinite;">
+          <div style="color:#fde047; font-size:15px; font-weight:bold; margin-top:18px;">✨ 78장의 타로 카드를 셔플하고 있습니다...</div>
+        `;
+        return;
+      }
+
+      const makeSlot = (idx, isCross = false, hideCaption = false) => {
+        const posLabel = positions[idx];
+        const shortPos = posLabel.split("(")[0].trim();
+
+        if (mode === "empty" || !drawnCards || idx >= drawnCards.length) {
+          if (isCross) {
+            return `<div style="width:${ch}px; height:${cw}px; border:1.5px dashed #fbbf24; border-radius:8px; display:flex; justify-content:center; align-items:center; color:#fde047; font-size:10px; background:rgba(6,16,36,0.75);">② Challenge</div>`;
+          }
+          return `
+            <div style="display:flex; flex-direction:column; align-items:center;">
+              <div style="width:${cw}px; height:${ch}px; border:1.5px dashed #334e85; border-radius:8px; display:flex; justify-content:center; align-items:center; color:#94a3b8; font-size:11px; text-align:center; padding:4px; background:rgba(6,16,36,0.55);">${shortPos}</div>
+            </div>
+          `;
+        }
+
+        const card = drawnCards[idx];
+        const isRevealed = idx < revealedCount;
+
+        if (!isRevealed) {
+          if (isCross) {
+            return `<div style="width:${ch}px; height:${cw}px; display:flex; justify-content:center; align-items:center;">
+              <img src="./cards/Back.jpg" style="width:${cw}px; height:${ch}px; object-fit:cover; border-radius:8px; transform:rotate(90deg); box-shadow:0 4px 12px rgba(0,0,0,0.7);">
+            </div>`;
+          }
+          const cap = hideCaption ? "" : `<div class="card-caption" style="width:${cw + 16}px;">${shortPos}</div>`;
+          return `
+            <div style="display:flex; flex-direction:column; align-items:center;">
+              <div style="width:${cw}px; height:${ch}px; border-radius:8px; overflow:hidden; box-shadow:0 6px 14px rgba(0,0,0,0.6); animation:dealCard 0.35s ease-out;">
+                <img src="./cards/Back.jpg" style="width:100%; height:100%; object-fit:cover;">
+              </div>
+              ${cap}
+            </div>
+          `;
+        }
+
+        const imgSrc = getCardImagePath(card.name);
+        const isRev = card.dir === "역방향";
+        const dirColor = isRev ? "#f472b6" : "#fbbf24";
+        const dirText = isRev ? "역" : "정";
+        const shortName = card.name.split("(")[0].trim();
+        const isAllRevealed = revealedCount === drawnCards.length;
+        const clickAttr = isAllRevealed ? `onclick="inspectCard(${idx})"` : "";
+        const hoverCls = isAllRevealed ? "clickable-card" : "";
+
+        if (isCross) {
+          const deg = isRev ? 270 : 90;
+          return `
+            <div style="width:${ch}px; height:${cw}px; display:flex; justify-content:center; align-items:center;" title="클릭하여 상세 해설 보기">
+              <img src="${imgSrc}" class="${hoverCls}" ${clickAttr} style="width:${cw}px; height:${ch}px; object-fit:cover; border-radius:8px; border:1.5px solid ${dirColor}; transform:rotate(${deg}deg); box-shadow:0 6px 16px rgba(0,0,0,0.85);">
+            </div>
+          `;
+        }
+
+        const deg = isRev ? 180 : 0;
+        const cap = hideCaption ? "" : `
+          <div class="card-caption" style="width:${cw + 24}px;">
+            <span style="color:#94a3b8;">${shortPos}</span><br>
+            <b style="color:${dirColor};">[${dirText}] ${shortName}</b>
+          </div>
+        `;
+        return `
+          <div style="display:flex; flex-direction:column; align-items:center;" title="클릭하여 상세 해설 보기">
+            <div class="${hoverCls}" ${clickAttr} style="width:${cw}px; height:${ch}px; border-radius:8px; overflow:hidden; border:1.5px solid ${dirColor}; box-shadow:0 6px 14px rgba(0,0,0,0.6);">
+              <img src="${imgSrc}" style="width:100%; height:100%; object-fit:cover; transform:rotate(${deg}deg);">
+            </div>
+            ${cap}
+          </div>
+        `;
+      };
+
+      const hintBanner = (mode === "dealing" && drawnCards && revealedCount === drawnCards.length)
+        ? `<div class="hint-banner">💡 펼쳐진 <b>카드를 직접 클릭</b>하면 해당 카드의 그림 상징과 고민 속 역할을 자세히 해설해 드립니다.</div>`
+        : "";
+
+      if (spreadName.includes("1카드")) {
+        boardEl.innerHTML = `<div style="transform:scale(1.3); margin-bottom:24px;">${makeSlot(0)}</div>${hintBanner}`;
+      } else if (spreadName.includes("3카드")) {
+        boardEl.innerHTML = `
+          <div style="display:flex; gap:32px; justify-content:center; align-items:flex-start; transform:scale(1.08); margin-bottom:18px;">
+            ${makeSlot(0)}${makeSlot(1)}${makeSlot(2)}
+          </div>
+          ${hintBanner}
+        `;
+      } else {
+        let centerLabels = "";
+        if (mode === "dealing" && drawnCards && revealedCount >= 1) {
+          const c1 = drawnCards[0];
+          const d1Col = c1.dir === "정방향" ? "#fbbf24" : "#f472b6";
+          const l1 = `<span style="color:${d1Col};">① [${c1.dir === "정방향" ? "정" : "역"}] ${c1.name.split("(")[0].trim()}</span>`;
+          let l2 = "";
+          if (revealedCount >= 2) {
+            const c2 = drawnCards[1];
+            const d2Col = c2.dir === "정방향" ? "#fbbf24" : "#f472b6";
+            l2 = `<br><span style="color:${d2Col};">② [${c2.dir === "정방향" ? "정" : "역"}] ${c2.name.split("(")[0].trim()}</span>`;
+          }
+          centerLabels = `<div class="card-caption" style="width:140px; margin-top:6px;">${l1}${l2}</div>`;
+        }
+
+        boardEl.innerHTML = `
+          <div style="display:grid; grid-template-columns: 105px 145px 105px 28px 105px; row-gap:16px; column-gap:8px; align-items:center; justify-items:center;">
+            <div></div><div>${makeSlot(4)}</div><div></div><div></div><div>${makeSlot(9)}</div>
+            <div>${makeSlot(3)}</div>
+            <div style="display:flex; flex-direction:column; align-items:center;">
+              <div style="position:relative; width:${ch}px; height:${ch}px; display:flex; justify-content:center; align-items:center;">
+                <div style="position:absolute; z-index:1;">${makeSlot(0, false, true)}</div>
+                <div style="position:absolute; z-index:2;">${makeSlot(1, true, true)}</div>
+              </div>
+              ${centerLabels}
+            </div>
+            <div>${makeSlot(5)}</div><div></div><div>${makeSlot(8)}</div>
+            <div></div><div>${makeSlot(2)}</div><div></div><div></div><div>${makeSlot(7)}</div>
+            <div></div><div></div><div></div><div></div><div>${makeSlot(6)}</div>
+          </div>
+          ${hintBanner}
+        `;
+      }
+    }
+
+    // 카드 직접 클릭 시 심층 해설
+    window.inspectCard = async function(idx) {
+      if (isBusy || !sessionState.cards[idx]) return;
+      isBusy = true;
+      submitBtn.disabled = true;
+
+      const c = sessionState.cards[idx];
+      const botDiv = appendMsg("bot", `🔍 **[${c.pos}] ${c.name} (${c.dir})** 카드의 그림 상징과 고민 속 역할을 자세히 살펴보고 있습니다...`);
+
+      const detailPrompt = `
+[내담자의 원래 질문]: ${sessionState.lastQ}
+[선택한 카드 위치(역할)]: ${c.pos}
+[선택한 카드]: ${c.name} (${c.dir})
+[기본 핵심 키워드]: ${c.meaning}
+
+내담자가 펼쳐진 카드 중 위 카드를 직접 클릭했습니다. 300~400자 내외로 다음 세 가지를 깔끔하게 구분해 해설해 주세요:
+1. **이 자리에서의 역할**: '${c.pos}' 위치에 놓인 이 카드가 내담자의 고민 전체 흐름에서 어떤 핵심 역할을 하는지
+2. **카드 그림(도상) 속 상징**: 이 카드 그림에 그려진 구체적인 장면·소품·인물의 행동이 무엇을 뜻하는지 (${c.dir} 관점 반영)
+3. **고민에 대한 구체적 메시지**: 지금 내담자에게 전하는 실질적인 통찰 한 마디
+`;
+      try {
+        const reply = await callTarotAPI(detailPrompt);
+        botDiv.innerHTML = formatMarkdown(`🃏 **개별 카드 심층 해설 — ${c.pos} : ${c.name} [${c.dir}]**\n\n${reply}`);
+      } catch (err) {
+        botDiv.innerHTML = formatMarkdown(`⚠️ 카드 해설 중 오류 발생: ${err.message}`);
+      } finally {
+        chatEl.scrollTop = chatEl.scrollHeight;
+        isBusy = false;
+        submitBtn.disabled = false;
+      }
+    };
+
+    // 메인 타로 세션 실행
+    async function handleSend() {
+      const message = msgInput.value.trim();
+      if (!message || isBusy || TAROT_CARDS.length === 0) return;
+
+      const spreadName = spreadSelect.value;
+      msgInput.value = "";
+      isBusy = true;
+      submitBtn.disabled = true;
+      appendMsg("user", message);
+
+      const forceRedraw = ["새로 뽑", "다시 뽑", "다른 고민"].some(k => message.includes(k));
+      const sameContext = sessionState.cards.length > 0 && sessionState.spread === spreadName && !forceRedraw;
+      const similarOrFollowup = sameContext && (isSimilarQuestion(message, sessionState.lastQ) || message.length <= 15);
+
+      if (similarOrFollowup) {
+        const botDiv = appendMsg("bot", "🔮 이미 펼쳐진 카드의 그림과 흐름을 바탕으로 일관된 리딩을 이어가고 있습니다...");
+        const cardsCtx = sessionState.cards.map(c => `- ${c.pos}: ${c.name} [${c.dir}] (기본 의미: ${c.meaning})`).join("\n");
+        const prompt = `
+[이전 질문]: ${sessionState.lastQ}
+[현재 질문]: ${message}
+[이미 펼쳐진 타로 카드]:
+${cardsCtx}
+
+타로에서는 같은 고민에 대해 짧은 시간 안에 카드를 다시 뽑지 않습니다.
+위 이미 펼쳐진 카드를 그대로 유지한 채, 이전 해석과 모순되지 않도록 각 카드의 그림 상징과 역할을 연결해 현재 질문에 일관되게 답해주세요.
+(타로 외 질문이면 [BLOCKED], 사망·질병·재해·이혼 질문이면 [금지된 질문입니다.]만 출력)
+`;
+        try {
+          const reply = await callTarotAPI(prompt);
+          if (reply.includes("[BLOCKED]")) {
+            botDiv.innerHTML = formatMarkdown("🔮 이곳은 오직 타로 카드를 통한 운세와 고민 상담만 진행하는 공간입니다.");
+          } else if (reply.includes("[금지된 질문입니다.]")) {
+            botDiv.innerHTML = formatMarkdown("⚠️ **[금지된 질문입니다.]** 사망·질병·재해·이혼과 관련된 질문은 점치지 않습니다.");
+          } else {
+            botDiv.innerHTML = formatMarkdown("📌 *(동일한 주제의 고민이므로 기존 카드를 유지해 일관되게 해석합니다. 새 고민은 '다시 뽑아줘'라고 입력해 주세요.)*\n\n" + reply);
+          }
+        } catch (err) {
+          botDiv.innerHTML = formatMarkdown(`⚠️ 오류 발생: ${err.message}`);
+        } finally {
+          chatEl.scrollTop = chatEl.scrollHeight;
+          isBusy = false;
+          submitBtn.disabled = false;
+        }
+        return;
+      }
+
+      // 새로운 카드 뽑기
+      const botDiv = appendMsg("bot", "✨ 카드를 섞고 있습니다...");
+      renderBoard(spreadName, "shuffling");
+      await sleep(1000);
+
+      const positions = SPREAD_CONFIG[spreadName];
+      const numCards = positions.length;
+      const shuffled = [...TAROT_CARDS].sort(() => Math.random() - 0.5).slice(0, numCards);
+      const drawnCards = positions.map((pos, i) => {
+        const isUpright = Math.random() < 0.5;
+        return {
+          pos,
+          name: shuffled[i].name,
+          dir: isUpright ? "정방향" : "역방향",
+          meaning: isUpright ? shuffled[i].upright : shuffled[i].reversed
+        };
+      });
+
+      botDiv.innerHTML = formatMarkdown(`🃏 ${spreadName} 배열에 맞춰 카드를 배치하고 있습니다...`);
+      renderBoard(spreadName, "dealing", drawnCards, 0);
+      await sleep(600);
+
+      for (let i = 1; i <= numCards; i++) {
+        renderBoard(spreadName, "dealing", drawnCards, i);
+        await sleep(numCards === 10 ? 220 : 400);
+      }
+
+      botDiv.innerHTML = formatMarkdown("🔮 카드의 그림 상징과 질문의 흐름을 깊이 해석하고 있습니다...");
+      const aiSummary = drawnCards.map(c => `- ${c.pos}: ${c.name} [${c.dir}] (참고 의미: ${c.meaning})`).join("\n");
+      const lengthGuide = numCards === 1 ? "350~450자 내외" : (numCards === 3 ? "500~650자 내외" : "700~850자 내외");
+
+      const fullPrompt = `
+[선택된 스프레드]: ${spreadName}
+[내담자 질문/고민]: ${message}
+
+[뽑힌 타로 카드 (${numCards}장)]:
+${aiSummary}
+
+위 입력이 타로 운세/고민 상담이 아니라면 [BLOCKED]만 출력하고,
+사망·질병·재해·이혼 예측 질문이라면 [금지된 질문입니다.]만 출력하고,
+정상적인 타로 상담이 맞다면 아래 기준을 반드시 지켜 깊이 있게 리딩해줘 (전체 ${lengthGuide}):
+1. 각 카드가 놓인 스프레드 자리가 내담자의 질문에서 어떤 역할을 하는지 명확히 설명할 것.
+2. 각 카드의 전통 그림 속 핵심 상징(인물, 소품, 배경, 분위기 등)을 구체적으로 언급하며 내담자의 고민 상황과 연결할 것.
+`;
+      try {
+        const reply = await callTarotAPI(fullPrompt);
+        if (reply.includes("[BLOCKED]")) {
+          botDiv.innerHTML = formatMarkdown("🔮 **타로 상담 안내**\n죄송하지만 이곳은 오직 **타로 카드를 통한 운세와 고민 상담**만 진행하는 공간입니다.");
+          renderBoard(spreadName, "empty");
+        } else if (reply.includes("[금지된 질문입니다.]")) {
+          botDiv.innerHTML = formatMarkdown("⚠️ **[금지된 질문입니다.]**\n사망·질병·재해·이혼과 같은 중대하고 민감한 사안은 점치지 않습니다. 다른 고민을 들려주시겠어요?");
+          renderBoard(spreadName, "empty");
+        } else {
+          sessionState = { cards: drawnCards, lastQ: message, spread: spreadName };
+          botDiv.innerHTML = formatMarkdown(reply);
+        }
+      } catch (err) {
+        botDiv.innerHTML = formatMarkdown(`⚠️ **오류 발생:** ${err.message}`);
+      } finally {
+        chatEl.scrollTop = chatEl.scrollHeight;
+        isBusy = false;
+        submitBtn.disabled = false;
+      }
+    }
+
+    spreadSelect.addEventListener("change", () => {
+      sessionState = { cards: [], lastQ: "", spread: "" };
+      renderBoard(spreadSelect.value, "empty");
+    });
+
+    submitBtn.addEventListener("click", handleSend);
+    msgInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") handleSend();
+    });
+  </script>
+</body>
+</html>
